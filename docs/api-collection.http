@@ -1,0 +1,165 @@
+### Variables (adapt for your REST client / environment)
+@baseUrl = http://localhost:8080
+@adminEmail = admin@example.com
+@adminPassword = YourStrongAdminPassword
+@teacherEmail = teacher@example.com
+@teacherPassword = TeacherPassword123!
+@studentEmail = student@example.com
+@studentPassword = StudentPassword123!
+
+### 1. Health check
+GET {{baseUrl}}/actuator/health
+
+### 2. Admin login
+# @name adminLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### 3. Admin provisions a TEACHER account
+POST {{baseUrl}}/api/admin/users
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{teacherPassword}}",
+  "role": "TEACHER"
+}
+
+### 4. Public STUDENT registration (any 'role' field is ignored)
+# @name studentRegister
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{studentEmail}}",
+  "password": "{{studentPassword}}"
+}
+
+### 5. Teacher login
+# @name teacherLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{teacherEmail}}",
+  "password": "{{teacherPassword}}"
+}
+
+### 6. Teacher creates a course
+# @name createCourse
+POST {{baseUrl}}/api/courses
+Authorization: Bearer {{teacherLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Algorithmique et Structures de Données"
+}
+
+### 7. Student joins the course using joinCode
+POST {{baseUrl}}/api/courses/join
+Authorization: Bearer {{studentRegister.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "joinCode": "{{createCourse.response.body.joinCode}}"
+}
+
+### 8. List user's courses
+GET {{baseUrl}}/api/courses
+Authorization: Bearer {{studentRegister.response.body.accessToken}}
+
+### 9. Teacher publishes an assignment (multipart: metadata + configYaml + testsArchive)
+# @name createAssignment
+POST {{baseUrl}}/api/courses/{{createCourse.response.body.id}}/assignments
+Authorization: Bearer {{teacherLogin.response.body.accessToken}}
+Content-Type: multipart/form-data; boundary=Boundary123
+
+--Boundary123
+Content-Disposition: form-data; name="metadata"
+Content-Type: application/json
+
+{
+  "title": "TP1 - Calculatrice",
+  "description": "Implémenter les opérations arithmétiques de base",
+  "maxSubmissions": 5,
+  "latePenaltyPerDay": 0.10
+}
+--Boundary123
+Content-Disposition: form-data; name="configYaml"; filename="config.yml"
+Content-Type: text/plain
+
+language: java
+image: maven:3.9-eclipse-temurin-21
+tests:
+  command: mvn -o -q test
+  reportsDir: target/surefire-reports
+grading:
+  - test: testAddition
+    points: 2
+  - test: testDivisionParZero
+    points: 3
+limits:
+  timeoutSeconds: 30
+  memoryMb: 256
+  network: false
+--Boundary123
+Content-Disposition: form-data; name="testsArchive"; filename="tests.zip"
+Content-Type: application/zip
+
+< ./tests.zip
+--Boundary123--
+
+### 10. List assignments in a course
+GET {{baseUrl}}/api/courses/{{createCourse.response.body.id}}/assignments
+Authorization: Bearer {{studentRegister.response.body.accessToken}}
+
+### 11. Student submits solution ZIP (202 Accepted)
+# @name submitCode
+POST {{baseUrl}}/api/assignments/{{createAssignment.response.body.id}}/submissions
+Authorization: Bearer {{studentRegister.response.body.accessToken}}
+Content-Type: multipart/form-data; boundary=SubBoundary123
+
+--SubBoundary123
+Content-Disposition: form-data; name="archive"; filename="submission.zip"
+Content-Type: application/zip
+
+< ./submission.zip
+--SubBoundary123--
+
+### 12. Get submission status, score, and per-test breakdown
+GET {{baseUrl}}/api/submissions/{{submitCode.response.body.submissionId}}
+Authorization: Bearer {{studentRegister.response.body.accessToken}}
+
+### 13. Stream live execution logs (SSE, supports Last-Event-ID)
+GET {{baseUrl}}/api/submissions/{{submitCode.response.body.submissionId}}/logs/stream
+Authorization: Bearer {{studentRegister.response.body.accessToken}}
+Accept: text/event-stream
+Last-Event-ID: 0
+
+### 14. Teacher views assignment results table
+GET {{baseUrl}}/api/assignments/{{createAssignment.response.body.id}}/results
+Authorization: Bearer {{teacherLogin.response.body.accessToken}}
+
+### 15. Teacher exports assignment results as CSV
+GET {{baseUrl}}/api/assignments/{{createAssignment.response.body.id}}/results/export.csv
+Authorization: Bearer {{teacherLogin.response.body.accessToken}}
+
+### 16. Teacher overrides a submission's grade manually
+POST {{baseUrl}}/api/submissions/{{submitCode.response.body.submissionId}}/override-grade
+Authorization: Bearer {{teacherLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "newScore": 4.5,
+  "reason": "Bonus pour la clarté du code"
+}
+
+### 17. Teacher runs plagiarism analysis
+GET {{baseUrl}}/api/assignments/{{createAssignment.response.body.id}}/plagiarism
+Authorization: Bearer {{teacherLogin.response.body.accessToken}}

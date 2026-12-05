@@ -1,0 +1,82 @@
+spring:
+  application:
+    name: autograder
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/autograder}
+    username: ${DB_USERNAME:autograder}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  servlet:
+    multipart:
+      max-file-size: ${MULTIPART_MAX_FILE_SIZE:20MB}
+      max-request-size: ${MULTIPART_MAX_REQUEST_SIZE:25MB}
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+info:
+  app:
+    name: ${spring.application.name}
+    description: Automated programming assignment grading platform
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+autograder:
+  sandbox:
+    mode: ${SANDBOX_MODE:process}
+  workspace:
+    base-dir: ${APP_WORKSPACE_DIR:./workspaces}
+  storage:
+    base-dir: ${APP_STORAGE_DIR:./storage}
+  archive:
+    max-compressed-bytes: ${ARCHIVE_MAX_COMPRESSED_BYTES:20971520}
+    max-uncompressed-bytes: ${ARCHIVE_MAX_UNCOMPRESSED_BYTES:52428800}
+    max-entries: ${ARCHIVE_MAX_ENTRIES:500}
+    max-compression-ratio: ${ARCHIVE_MAX_COMPRESSION_RATIO:100.0}
+  execution:
+    max-concurrent: ${MAX_CONCURRENT_EXECUTIONS:2}
+    queue-capacity: ${EXECUTION_QUEUE_CAPACITY:50}
+  docker:
+    host: ${DOCKER_HOST:unix:///var/run/docker.sock}
+    m2-path: ${MAVEN_M2_PATH:${user.home}/.m2}
+    user: ${DOCKER_SANDBOX_USER:1000:1000}
+    allow-network: ${DOCKER_ALLOW_NETWORK:false}
+  security:
+    jwt:
+      secret: ${JWT_SECRET:}
+      expiration-minutes: ${JWT_EXPIRATION_MINUTES:30}
+      issuer: ${JWT_ISSUER:autograder-api}
+      audience: ${JWT_AUDIENCE:autograder-clients}
+    rate-limit:
+      max-attempts: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS:5}
+      window-minutes: ${AUTH_RATE_LIMIT_WINDOW_MINUTES:15}
+      max-entries: ${AUTH_RATE_LIMIT_MAX_ENTRIES:10000}
+    trusted-proxies: ${TRUSTED_PROXIES:}
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}

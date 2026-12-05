@@ -1,0 +1,12 @@
+springdoc:
+  swagger-ui:
+    enabled: true
+
+autograder:
+  sandbox:
+    mode: ${SANDBOX_MODE:process}
+
+logging:
+  level:
+    com.nounou.autograder: DEBUG
+    org.flywaydb: INFO
