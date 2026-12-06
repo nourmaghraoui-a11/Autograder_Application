@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
+import { ApiError, api } from './api';
 import { AssignmentWorkspace } from './components/AssignmentWorkspace';
 import { AuthView } from './components/AuthView';
 import { ErrorBanner } from './components/ErrorBanner';
@@ -70,6 +70,10 @@ export function App() {
         setSelectedCourseId(list[0].id);
       }
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        handleLogout();
+        return;
+      }
       setError(err);
     }
   };
@@ -89,7 +93,13 @@ export function App() {
     api
       .listAssignments(session.accessToken, selectedCourseId)
       .then(setAssignments)
-      .catch(setError);
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          handleLogout();
+          return;
+        }
+        setError(err);
+      });
   }, [session?.accessToken, selectedCourseId]);
 
   if (!session) {
