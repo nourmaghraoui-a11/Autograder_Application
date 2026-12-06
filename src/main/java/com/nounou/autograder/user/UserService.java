@@ -29,6 +29,7 @@ public class UserService {
 
         User user = new User();
         user.setEmail(normalizedEmail);
+        user.setFullName(request.fullName());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setRole(request.role());
 

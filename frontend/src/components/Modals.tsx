@@ -297,6 +297,7 @@ export function ProvisionUserSheet({
   onClose: () => void;
   token: string;
 }) {
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>('TEACHER');
@@ -310,8 +311,9 @@ export function ProvisionUserSheet({
     setError(null);
     setCreatedEmail(null);
     try {
-      const user = await api.createUser(token, { email, password, role });
-      setCreatedEmail(`${user.email} (${user.role})`);
+      const user = await api.createUser(token, { email, password, role, fullName });
+      setCreatedEmail(`${user.fullName || user.email} (${user.role})`);
+      setFullName('');
       setEmail('');
       setPassword('');
     } catch (err) {
@@ -330,6 +332,16 @@ export function ProvisionUserSheet({
         </div>
       )}
       <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <label className="field">
+          <span className="field-label">Full Name</span>
+          <input
+            className="input"
+            type="text"
+            placeholder="Dr. Karim Benali"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+          />
+        </label>
         <label className="field">
           <span className="field-label">Email</span>
           <input

@@ -9,6 +9,7 @@ public record AssignmentResultResponse(
         Long submissionId,
         Long studentId,
         String studentEmail,
+        String studentName,
         int attemptNumber,
         String status,
         Double score,

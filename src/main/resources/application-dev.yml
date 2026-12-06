@@ -6,6 +6,7 @@ autograder:
   sandbox:
     mode: ${SANDBOX_MODE:process}
   security:
+    allow-self-role-registration: ${ALLOW_SELF_ROLE_REGISTRATION:true}
     cors:
       allowed-origins:
         - http://localhost:3000

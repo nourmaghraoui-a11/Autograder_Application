@@ -1,140 +1,72 @@
-# Autograder Platform Backend
+# Autograder Platform
 
-Backend monolith (Java 21 / Spring Boot 3.5.16) for automated grading of programming assignments in isolated sandboxes with live SSE log streaming, Surefire grading, CSV export, manual grade overrides, and plagiarism detection.
+Full-stack automated grading platform for Java programming assignments:
+- **Backend** (`src/`): Java 21 / Spring Boot 3.5.16 monolith with PostgreSQL + Flyway, JWT auth, isolated `process` / `docker` sandboxes, live SSE log streaming, Surefire XML grading, CSV export, manual grade overrides, and 5-gram Jaccard plagiarism detection.
+- **Frontend** (`frontend/`): React 19 + TypeScript + Vite + Motion web app with light/dark support, drag-and-drop ZIP uploads, live SSE console, results/override views, and plagiarism matrix.
 
-> For a deep dive into the architecture, security controls, data model, algorithms, and full API reference, see [PROJECT_DETAILS.md](PROJECT_DETAILS.md).
+> For deep technical architecture and full API reference, see [PROJECT_DETAILS.md](PROJECT_DETAILS.md) and [docs/api-collection.http](docs/api-collection.http).
+
+---
 
 ## Prerequisites
 
-- **Java 21** (Temurin / OpenJDK 21)
-- **Maven 3.9+**
-- **Docker** & **Docker Compose** (PostgreSQL, Docker sandbox mode, and Testcontainers)
+- **Java 21+** (Temurin / OpenJDK) & **Maven 3.9+**
+- **Node.js 20+** & **npm**
+- **Docker & Docker Compose** (PostgreSQL 16, Docker sandbox mode, Testcontainers)
 
-## Environment Configuration
+---
 
-1. Copy the template environment file:
-   ```bash
-   cp .env.example .env
-   ```
+## Quick Start (Full Stack)
 
-2. Generate a strong JWT secret (minimum 256 bits; 384 bits recommended) and update `JWT_SECRET` in `.env`:
-   ```bash
-   openssl rand -base64 48
-   ```
-   Also replace `POSTGRES_PASSWORD`, `DB_PASSWORD`, and `BOOTSTRAP_ADMIN_PASSWORD` in `.env`.
-   The application refuses to start if `JWT_SECRET` is missing, shorter than 256 bits, or still uses a placeholder/weak value.
-
-### Key Environment Variables
-
-| Variable | Description | Default |
-|---|---|---|
-| `DB_URL` | PostgreSQL JDBC URL | `jdbc:postgresql://localhost:5432/autograder` |
-| `DB_USERNAME` | PostgreSQL username | `autograder` |
-| `DB_PASSWORD` | PostgreSQL password | *(empty)* |
-| `JWT_SECRET` | HS256 secret (>= 256 bits, no placeholders) | *(required)* |
-| `JWT_EXPIRATION_MINUTES` | Access token TTL | `30` |
-| `JWT_ISSUER` / `JWT_AUDIENCE` | Expected JWT `iss` and `aud` claims | `autograder-api` / `autograder-clients` |
-| `CORS_ALLOWED_ORIGINS` | Comma-separated allowed origins (never `*`) | `http://localhost:3000` |
-| `TRUSTED_PROXIES` | Trusted proxy IPs for `X-Forwarded-For` | *(empty — uses `remoteAddr`)* |
-| `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` | Initial `ADMIN` account created only if none exists | *(empty)* |
-| `SPRING_PROFILES_ACTIVE` | Active profile (`dev`, `docker`, `prod`, `test`) | `dev` |
-| `SANDBOX_MODE` | Sandbox implementation (`process` or `docker`) | `process` |
-| `MAX_CONCURRENT_EXECUTIONS` | Max parallel grading executions | `2` |
-| `EXECUTION_QUEUE_CAPACITY` | Bounded async execution queue size | `50` |
-| `DOCKER_HOST` | Docker socket/endpoint | `unix:///var/run/docker.sock` |
-| `MAVEN_M2_PATH` | Host `.m2` cache mounted `:ro` in Docker mode | `${user.home}/.m2` |
-| `DOCKER_SANDBOX_USER` | Non-root `uid:gid` inside sandbox containers | `1000:1000` |
-
-> **Security note:** Remove `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` from `.env` after the initial admin account is created on first startup.
-
-## Launching Locally
-
-1. Start PostgreSQL:
-   ```bash
-   docker compose up -d
-   ```
-
-2. Run the application (`dev` profile uses `ProcessSandboxRunner`, `docker` profile activates `DockerSandboxRunner`):
-   ```bash
-   set -a && source .env && set +a
-   mvn spring-boot:run
-   # Or with isolated Docker sandbox execution:
-   mvn spring-boot:run -Dspring-boot.run.profiles=dev,docker
-   ```
-
-3. Endpoints:
-   - Swagger UI (disabled in `prod` profile): `http://localhost:8080/swagger-ui.html`
-   - OpenAPI JSON (disabled in `prod` profile): `http://localhost:8080/v3/api-docs`
-   - Actuator Health / Info: `http://localhost:8080/actuator/health`, `http://localhost:8080/actuator/info`
-
-## Running Tests
-
-Tests run with the `test` profile using Testcontainers (`postgres:16-alpine`) and real Docker daemon checks:
-
+### 1. Configure Environment
 ```bash
-mvn test
+cp .env.example .env
+```
+Update `.env` with real values:
+- `JWT_SECRET` — generate with `openssl rand -base64 48` (minimum 256 bits, no placeholder strings)
+- `POSTGRES_PASSWORD` & `DB_PASSWORD` — matching PostgreSQL password
+- `POSTGRES_PORT` / `DB_URL` — e.g. `5434` (`jdbc:postgresql://localhost:5434/autograder`) if `5432` is in use
+- `BOOTSTRAP_ADMIN_EMAIL` & `BOOTSTRAP_ADMIN_PASSWORD` — initial `ADMIN` account (remove after first startup)
+
+### 2. Start PostgreSQL & Backend (`:8080`)
+```bash
+docker compose up -d
+set -a && source .env && set +a
+mvn spring-boot:run
+# Optional isolated Docker sandbox mode:
+# mvn spring-boot:run -Dspring-boot.run.profiles=dev,docker
 ```
 
-## Quick `curl` Walkthrough
+### 3. Start Frontend (`:3000`)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open **http://localhost:3000** (Vite proxies `/api` and `/actuator` to `http://localhost:8080`).
 
-See also [docs/api-collection.http](docs/api-collection.http) for the full executable HTTP collection.
+- Swagger UI (disabled in `prod`): `http://localhost:8080/swagger-ui.html`
+- Health Check: `http://localhost:8080/actuator/health`
+
+---
+
+## Using the App
+
+1. **Admin**: Sign in with `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` and click **Provision User** to create `TEACHER` accounts.
+2. **Teacher**: Sign in, click **New Course** (copies the 8-character join code from the top bar), then **Publish Assignment** with:
+   - `config.yml` (test command e.g. `mvn -o -q test`, Surefire `reportsDir`, grading rubric, timeout/memory limits)
+   - `testsArchive` (`.zip` containing authoritative `pom.xml` and `src/test/...`)
+3. **Student**: Switch to **Register** (creates a `STUDENT` account), click **Join Course** with the join code, open an assignment, and drop a `.zip` containing `src/main/...` to watch live SSE logs and per-test grades.
+4. **Grading & Plagiarism**: Teachers can **Inspect** any submission's logs and test breakdown, **Override** grades with a reason, **Export CSV**, or open the **Plagiarism** tab for pairwise similarity scores.
+
+---
+
+## Running Tests & Production Build
 
 ```bash
-# 1. Login as bootstrapped ADMIN and provision a TEACHER
-ADMIN_TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"admin@example.com","password":"YourStrongAdminPassword"}' | jq -r .accessToken)
+# Backend unit + Testcontainers + Docker integration tests
+mvn test
 
-curl -X POST http://localhost:8080/api/admin/users \
-  -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"email":"teacher@example.com","password":"TeacherPassword123!","role":"TEACHER"}'
-
-# 2. Register a STUDENT (any 'role' field in body is ignored)
-STUDENT_TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"email":"student@example.com","password":"StudentPassword123!"}' | jq -r .accessToken)
-
-# 3. Teacher creates a course and retrieves joinCode
-TEACHER_TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"teacher@example.com","password":"TeacherPassword123!"}' | jq -r .accessToken)
-
-COURSE_JSON=$(curl -s -X POST http://localhost:8080/api/courses \
-  -H "Authorization: Bearer $TEACHER_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Algorithmique Java"}')
-COURSE_ID=$(echo "$COURSE_JSON" | jq -r .id)
-JOIN_CODE=$(echo "$COURSE_JSON" | jq -r .joinCode)
-
-# 4. Student joins the course
-curl -X POST http://localhost:8080/api/courses/join \
-  -H "Authorization: Bearer $STUDENT_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d "{\"joinCode\":\"$JOIN_CODE\"}"
-
-# 5. Teacher publishes an assignment (metadata + config.yml + tests.zip)
-curl -X POST "http://localhost:8080/api/courses/$COURSE_ID/assignments" \
-  -H "Authorization: Bearer $TEACHER_TOKEN" \
-  -F 'metadata={"title":"TP1","description":"Calculatrice","maxSubmissions":5,"latePenaltyPerDay":0.1};type=application/json' \
-  -F 'configYaml=@config.yml;type=text/plain' \
-  -F 'testsArchive=@tests.zip;type=application/zip'
-
-# 6. Student submits code (returns 202 Accepted) and streams live logs via SSE
-SUB_ID=$(curl -s -X POST "http://localhost:8080/api/assignments/1/submissions" \
-  -H "Authorization: Bearer $STUDENT_TOKEN" \
-  -F 'archive=@submission.zip;type=application/zip' | jq -r .submissionId)
-
-curl -N -H "Authorization: Bearer $STUDENT_TOKEN" \
-  "http://localhost:8080/api/submissions/$SUB_ID/logs/stream"
-
-# 7. Check results, CSV export, manual override, and plagiarism report (TEACHER)
-curl -H "Authorization: Bearer $STUDENT_TOKEN" "http://localhost:8080/api/submissions/$SUB_ID"
-curl -H "Authorization: Bearer $TEACHER_TOKEN" "http://localhost:8080/api/assignments/1/results"
-curl -H "Authorization: Bearer $TEACHER_TOKEN" "http://localhost:8080/api/assignments/1/results/export.csv" -o results.csv
-curl -H "Authorization: Bearer $TEACHER_TOKEN" "http://localhost:8080/api/assignments/1/plagiarism"
-curl -X POST "http://localhost:8080/api/submissions/$SUB_ID/override-grade" \
-  -H "Authorization: Bearer $TEACHER_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"newScore":4.5,"reason":"Ajustement manuel"}'
+# Frontend typecheck & production bundle
+cd frontend && npm run build
 ```

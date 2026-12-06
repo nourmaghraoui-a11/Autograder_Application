@@ -5,6 +5,7 @@ import { AuthView } from './components/AuthView';
 import { ErrorBanner } from './components/ErrorBanner';
 import {
   BookIcon,
+  ChevronLeftIcon,
   CopyIcon,
   LogoutIcon,
   MenuIcon,
@@ -190,7 +191,12 @@ export function App() {
         <div className="sidebar-footer">
           <div className="user-chip">
             <div className="avatar-circle" aria-hidden="true">
-              {user.email.slice(0, 2).toUpperCase()}
+              {(user.fullName || user.email)
+                .split(/\s+/)
+                .map((p) => p[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase()}
             </div>
             <div style={{ minWidth: 0 }}>
               <div
@@ -202,9 +208,14 @@ export function App() {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {user.email}
+                {user.fullName || user.email}
               </div>
-              <div className="t-caption">{user.role}</div>
+              <div
+                className="t-caption"
+                style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
+                {user.fullName ? user.email : user.role}
+              </div>
             </div>
           </div>
           <button
@@ -267,23 +278,63 @@ export function App() {
           <ErrorBanner error={error} />
 
           {!activeCourse ? (
-            <section className="card" style={{ textAlign: 'center', padding: '48px 24px' }}>
-              <h1 className="t-title">Welcome to Autograder</h1>
-              <p className="t-body" style={{ margin: '8px auto 20px', color: 'var(--text-secondary)' }}>
-                {user.role === 'STUDENT'
-                  ? 'Join a course using your instructor’s 8-character code to view assignments and submit solutions.'
-                  : 'Create a course to publish assignments, grade submissions in isolated sandboxes, and export results.'}
-              </p>
-              {user.role === 'STUDENT' ? (
-                <button type="button" className="btn btn-primary pressable" onClick={() => setShowJoinCourse(true)}>
-                  Join Course
-                </button>
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <div>
+                  <h1 className="t-display">Courses</h1>
+                  <p className="t-caption" style={{ margin: '4px 0 0' }}>
+                    {courses.length === 0
+                      ? user.role === 'STUDENT'
+                        ? 'Join a course using your instructor’s 8-character code.'
+                        : 'Create a course to publish assignments and grade submissions.'
+                      : 'Select a course to view assignments, submissions, and grades.'}
+                  </p>
+                </div>
+                {user.role === 'STUDENT' ? (
+                  <button type="button" className="btn btn-primary pressable" onClick={() => setShowJoinCourse(true)}>
+                    <PlusIcon width={16} height={16} />
+                    Join Course
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-primary pressable" onClick={() => setShowCreateCourse(true)}>
+                    <PlusIcon width={16} height={16} />
+                    New Course
+                  </button>
+                )}
+              </div>
+
+              {courses.length === 0 ? (
+                <section className="card" style={{ textAlign: 'center', padding: '40px 24px' }}>
+                  <p className="t-body" style={{ margin: '0 auto', color: 'var(--text-secondary)' }}>
+                    No courses available yet.
+                  </p>
+                </section>
               ) : (
-                <button type="button" className="btn btn-primary pressable" onClick={() => setShowCreateCourse(true)}>
-                  New Course
-                </button>
+                <div className="assignment-grid">
+                  {courses.map((course) => (
+                    <button
+                      key={course.id}
+                      type="button"
+                      className="assignment-card pressable"
+                      onClick={() => {
+                        setSelectedCourseId(course.id);
+                        setSelectedAssignment(null);
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                        <h2 className="t-headline">{course.name}</h2>
+                        {course.joinCode && (
+                          <span className="badge badge-accent mono">{course.joinCode}</span>
+                        )}
+                      </div>
+                      <p className="t-caption" style={{ margin: 0 }}>
+                        Instructor: {course.teacherName ? `${course.teacherName} (${course.teacherEmail})` : course.teacherEmail}
+                      </p>
+                    </button>
+                  ))}
+                </div>
               )}
-            </section>
+            </>
           ) : selectedAssignment ? (
             <AssignmentWorkspace
               token={accessToken}
@@ -294,13 +345,23 @@ export function App() {
             />
           ) : (
             <>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-                <div>
-                  <h1 className="t-display">{activeCourse.name}</h1>
-                  <p className="t-caption" style={{ margin: '4px 0 0' }}>
-                    Instructor: {activeCourse.teacherEmail}
-                  </p>
-                </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost pressable"
+                  onClick={() => {
+                    setSelectedCourseId(null);
+                    setSelectedAssignment(null);
+                  }}
+                  style={{ alignSelf: 'flex-start', paddingLeft: 4 }}
+                >
+                  <ChevronLeftIcon />
+                  All Courses
+                </button>
+                <h1 className="t-display" style={{ overflowWrap: 'anywhere' }}>{activeCourse.name}</h1>
+                <p className="t-caption" style={{ margin: 0 }}>
+                  Instructor: {activeCourse.teacherName ? `${activeCourse.teacherName} (${activeCourse.teacherEmail})` : activeCourse.teacherEmail}
+                </p>
               </div>
 
               {assignments.length === 0 ? (

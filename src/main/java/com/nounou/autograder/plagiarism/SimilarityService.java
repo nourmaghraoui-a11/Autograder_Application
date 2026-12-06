@@ -104,9 +104,11 @@ public class SimilarityService {
                         m.getSubmissionA().getId(),
                         m.getSubmissionA().getStudent().getId(),
                         m.getSubmissionA().getStudent().getEmail(),
+                        m.getSubmissionA().getStudent().getFullName(),
                         m.getSubmissionB().getId(),
                         m.getSubmissionB().getStudent().getId(),
                         m.getSubmissionB().getStudent().getEmail(),
+                        m.getSubmissionB().getStudent().getFullName(),
                         m.getSimilarityScore(),
                         m.getComputedAt()))
                 .toList();

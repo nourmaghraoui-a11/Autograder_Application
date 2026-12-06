@@ -102,6 +102,7 @@ public class GradingService {
                         s.getId(),
                         s.getStudent().getId(),
                         s.getStudent().getEmail(),
+                        s.getStudent().getFullName(),
                         s.getAttemptNumber(),
                         s.getStatus().name(),
                         s.getScore(),

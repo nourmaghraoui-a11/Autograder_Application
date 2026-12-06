@@ -52,6 +52,7 @@ public class AdminBootstrapRunner implements ApplicationRunner {
 
         User admin = new User();
         admin.setEmail(normalizedEmail);
+        admin.setFullName("Amine Mansouri");
         admin.setPasswordHash(passwordEncoder.encode(rawPassword));
         admin.setRole(Role.ADMIN);
         userRepository.save(admin);

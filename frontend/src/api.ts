@@ -60,10 +60,10 @@ async function requestJson<T>(
 }
 
 export const api = {
-  register(email: string, password: string): Promise<AuthResponse> {
+  register(email: string, password: string, fullName?: string, role?: Role): Promise<AuthResponse> {
     return requestJson('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, fullName, role }),
     });
   },
 
@@ -76,7 +76,7 @@ export const api = {
 
   createUser(
     token: string,
-    payload: { email: string; password: string; role: Role },
+    payload: { email: string; password: string; role: Role; fullName?: string },
   ): Promise<UserResponse> {
     return requestJson(
       '/api/admin/users',

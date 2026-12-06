@@ -143,9 +143,13 @@ export function AssignmentWorkspace({
     }
   }, [tab, isStaff]);
 
-  const filteredResults = results.filter((r) =>
-    r.studentEmail.toLowerCase().includes(searchQuery.trim().toLowerCase()),
-  );
+  const filteredResults = results.filter((r) => {
+    const q = searchQuery.trim().toLowerCase();
+    return (
+      r.studentEmail.toLowerCase().includes(q) ||
+      (r.studentName?.toLowerCase().includes(q) ?? false)
+    );
+  });
 
   return (
     <motion.div
@@ -403,7 +407,8 @@ export function AssignmentWorkspace({
                       {filteredResults.map((row) => (
                         <tr key={row.submissionId}>
                           <td>
-                            <div style={{ fontWeight: 500 }}>{row.studentEmail}</div>
+                            <div style={{ fontWeight: 500 }}>{row.studentName || row.studentEmail}</div>
+                            {row.studentName && <div className="t-caption">{row.studentEmail}</div>}
                             {row.overrideReason && (
                               <div className="t-caption">Override: {row.overrideReason}</div>
                             )}
@@ -461,7 +466,7 @@ export function AssignmentWorkspace({
             <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h3 className="t-headline">
-                  Inspecting #{submissionDetail.id} — {submissionDetail.studentEmail}
+                  Inspecting #{submissionDetail.id} — {submissionDetail.studentName ? `${submissionDetail.studentName} (${submissionDetail.studentEmail})` : submissionDetail.studentEmail}
                 </h3>
                 <button
                   type="button"
@@ -536,8 +541,14 @@ export function AssignmentWorkspace({
                           pct >= 70 ? 'badge-error' : pct >= 40 ? 'badge-warning' : 'badge-success';
                         return (
                           <tr key={`${m.submissionAId}-${m.submissionBId}`}>
-                            <td>{m.studentAEmail}</td>
-                            <td>{m.studentBEmail}</td>
+                            <td>
+                              <div style={{ fontWeight: 500 }}>{m.studentAName || m.studentAEmail}</div>
+                              {m.studentAName && <div className="t-caption">{m.studentAEmail}</div>}
+                            </td>
+                            <td>
+                              <div style={{ fontWeight: 500 }}>{m.studentBName || m.studentBEmail}</div>
+                              {m.studentBName && <div className="t-caption">{m.studentBEmail}</div>}
+                            </td>
                             <td>
                               <span className={`badge ${tone} tabular-nums`}>{pct}%</span>
                             </td>

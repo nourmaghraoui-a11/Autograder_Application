@@ -5,6 +5,7 @@ export type SubmissionStatus = 'QUEUED' | 'RUNNING' | 'GRADED' | 'ERROR' | 'TIME
 export interface UserResponse {
   id: number;
   email: string;
+  fullName?: string | null;
   role: Role;
   createdAt: string;
 }
@@ -22,6 +23,7 @@ export interface CourseResponse {
   joinCode: string | null;
   teacherId: number;
   teacherEmail: string;
+  teacherName?: string | null;
   createdAt: string;
 }
 
@@ -66,6 +68,7 @@ export interface SubmissionResponse {
   assignmentId: number;
   studentId: number;
   studentEmail: string;
+  studentName?: string | null;
   attemptNumber: number;
   status: SubmissionStatus;
   score: number | null;
@@ -80,6 +83,7 @@ export interface AssignmentResultResponse {
   submissionId: number;
   studentId: number;
   studentEmail: string;
+  studentName?: string | null;
   attemptNumber: number;
   status: SubmissionStatus;
   score: number | null;
@@ -93,9 +97,11 @@ export interface PlagiarismMatchResponse {
   submissionAId: number;
   studentAId: number;
   studentAEmail: string;
+  studentAName?: string | null;
   submissionBId: number;
   studentBId: number;
   studentBEmail: string;
+  studentBName?: string | null;
   similarityScore: number;
   computedAt: string;
 }

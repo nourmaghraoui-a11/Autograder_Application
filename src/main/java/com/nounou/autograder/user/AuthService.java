@@ -12,6 +12,7 @@ import com.nounou.autograder.user.dto.RegisterRequest;
 import com.nounou.autograder.user.dto.UserResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,18 +36,21 @@ public class AuthService {
     private final LoginAttemptService loginAttemptService;
     private final ClientIpResolver clientIpResolver;
     private final String dummyPasswordHash;
+    private final boolean allowSelfRoleRegistration;
 
     public AuthService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             LoginAttemptService loginAttemptService,
-            ClientIpResolver clientIpResolver) {
+            ClientIpResolver clientIpResolver,
+            @Value("${autograder.security.allow-self-role-registration:false}") boolean allowSelfRoleRegistration) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.loginAttemptService = loginAttemptService;
         this.clientIpResolver = clientIpResolver;
+        this.allowSelfRoleRegistration = allowSelfRoleRegistration;
         // Precompute a valid BCrypt hash with the active strength so unknown-email logins perform constant-cost work.
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
@@ -60,9 +64,12 @@ public class AuthService {
 
         User user = new User();
         user.setEmail(normalizedEmail);
+        user.setFullName(request.fullName());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
-        // Public registration unconditionally creates STUDENT accounts.
-        user.setRole(Role.STUDENT);
+        Role resolvedRole = (allowSelfRoleRegistration && request.role() != null)
+                ? request.role()
+                : Role.STUDENT;
+        user.setRole(resolvedRole);
 
         User saved = userRepository.save(user);
         log.info("Registered new student account [userId={}, email={}]", saved.getId(), saved.getEmail());

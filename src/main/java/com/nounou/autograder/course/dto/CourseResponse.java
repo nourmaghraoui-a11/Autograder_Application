@@ -13,6 +13,7 @@ public record CourseResponse(
         String joinCode,
         Long teacherId,
         String teacherEmail,
+        String teacherName,
         Instant createdAt
 ) {
     public static CourseResponse from(Course course, boolean includeJoinCode) {
@@ -22,6 +23,7 @@ public record CourseResponse(
                 includeJoinCode ? course.getJoinCode() : null,
                 course.getTeacher().getId(),
                 course.getTeacher().getEmail(),
+                course.getTeacher().getFullName(),
                 course.getCreatedAt()
         );
     }

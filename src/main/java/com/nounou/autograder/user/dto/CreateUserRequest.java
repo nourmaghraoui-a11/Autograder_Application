@@ -22,9 +22,13 @@ public record CreateUserRequest(
         String password,
 
         @NotNull(message = "Le rôle est obligatoire.")
-        Role role
+        Role role,
+
+        @Size(max = 120, message = "Le nom complet ne doit pas dépasser 120 caractères.")
+        String fullName
 ) {
     public CreateUserRequest {
         email = email == null ? null : email.trim();
+        fullName = (fullName == null || fullName.isBlank()) ? null : fullName.trim();
     }
 }
