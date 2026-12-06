@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 /**
  * Manages live {@link SseEmitter} subscriptions for submission execution logs,
@@ -23,9 +24,12 @@ public class SseLogBroker {
 
     private static final long SSE_TIMEOUT_MS = 10 * 60 * 1000L;
 
-    private final Map<Long, CopyOnWriteArrayList<Subscription>> subscribers = new ConcurrentHashMap<>();
+    private final Map<Long, Channel> channels = new ConcurrentHashMap<>();
 
     public record LogEvent(int lineNumber, String content, Instant timestamp) {
+    }
+
+    public record BacklogSnapshot(SubmissionStatus status, List<ExecutionLog> backlog) {
     }
 
     public SseEmitter subscribe(
@@ -33,63 +37,78 @@ public class SseLogBroker {
             int lastEventId,
             List<ExecutionLog> backlog,
             SubmissionStatus currentStatus) {
+        return subscribe(submissionId, lastEventId, () -> new BacklogSnapshot(currentStatus, backlog));
+    }
+
+    public SseEmitter subscribe(
+            Long submissionId,
+            int lastEventId,
+            Supplier<BacklogSnapshot> snapshotLoader) {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         Subscription subscription = new Subscription(emitter, lastEventId);
+        Channel channel = channels.computeIfAbsent(submissionId, id -> new Channel());
 
-        if (!currentStatus.isTerminal()) {
-            CopyOnWriteArrayList<Subscription> list = subscribers.computeIfAbsent(
-                    submissionId, id -> new CopyOnWriteArrayList<>());
-            list.add(subscription);
+        synchronized (channel) {
+            channel.subscribers.add(subscription);
 
-            Runnable cleanup = () -> removeSubscription(submissionId, subscription);
+            Runnable cleanup = () -> removeSubscription(submissionId, channel, subscription);
             emitter.onCompletion(cleanup);
             emitter.onTimeout(() -> {
                 cleanup.run();
                 emitter.complete();
             });
             emitter.onError(ex -> cleanup.run());
-        }
 
-        try {
-            for (ExecutionLog entry : backlog) {
-                if (entry.getLineNumber() > lastEventId) {
-                    sendLogEvent(subscription, entry.getLineNumber(), entry.getContent(), entry.getTimestamp());
+            BacklogSnapshot snapshot = snapshotLoader.get();
+            try {
+                for (ExecutionLog entry : snapshot.backlog()) {
+                    if (entry.getLineNumber() > lastEventId) {
+                        sendLogEvent(subscription, entry.getLineNumber(), entry.getContent(), entry.getTimestamp());
+                    }
                 }
+                if (snapshot.status().isTerminal()) {
+                    removeSubscriptionLocked(submissionId, channel, subscription);
+                    sendStatusAndComplete(emitter, snapshot.status());
+                }
+            } catch (IOException ex) {
+                removeSubscriptionLocked(submissionId, channel, subscription);
+                emitter.completeWithError(ex);
             }
-            if (currentStatus.isTerminal()) {
-                sendStatusAndComplete(emitter, currentStatus);
-            }
-        } catch (IOException ex) {
-            removeSubscription(submissionId, subscription);
-            emitter.completeWithError(ex);
         }
 
         return emitter;
     }
 
     public void publishLine(Long submissionId, int lineNumber, String content, Instant timestamp) {
-        List<Subscription> list = subscribers.get(submissionId);
-        if (list == null || list.isEmpty()) {
+        Channel channel = channels.get(submissionId);
+        if (channel == null) {
             return;
         }
-        for (Subscription sub : list) {
-            try {
-                sendLogEvent(sub, lineNumber, content, timestamp);
-            } catch (IOException ex) {
-                removeSubscription(submissionId, sub);
+        synchronized (channel) {
+            for (Subscription sub : channel.subscribers) {
+                try {
+                    sendLogEvent(sub, lineNumber, content, timestamp);
+                } catch (IOException ex) {
+                    removeSubscriptionLocked(submissionId, channel, sub);
+                }
             }
         }
     }
 
     public void publishCompletion(Long submissionId, SubmissionStatus finalStatus) {
-        List<Subscription> list = subscribers.remove(submissionId);
-        if (list == null || list.isEmpty()) {
+        Channel channel = channels.get(submissionId);
+        if (channel == null) {
             return;
         }
-        for (Subscription sub : list) {
-            try {
-                sendStatusAndComplete(sub.emitter, finalStatus);
-            } catch (Exception ignored) {
+        synchronized (channel) {
+            List<Subscription> active = List.copyOf(channel.subscribers);
+            channel.subscribers.clear();
+            channels.remove(submissionId, channel);
+            for (Subscription sub : active) {
+                try {
+                    sendStatusAndComplete(sub.emitter, finalStatus);
+                } catch (Exception ignored) {
+                }
             }
         }
     }
@@ -114,14 +133,21 @@ public class SseLogBroker {
         emitter.complete();
     }
 
-    private void removeSubscription(Long submissionId, Subscription subscription) {
-        CopyOnWriteArrayList<Subscription> list = subscribers.get(submissionId);
-        if (list != null) {
-            list.remove(subscription);
-            if (list.isEmpty()) {
-                subscribers.remove(submissionId, list);
-            }
+    private void removeSubscription(Long submissionId, Channel channel, Subscription subscription) {
+        synchronized (channel) {
+            removeSubscriptionLocked(submissionId, channel, subscription);
         }
+    }
+
+    private void removeSubscriptionLocked(Long submissionId, Channel channel, Subscription subscription) {
+        channel.subscribers.remove(subscription);
+        if (channel.subscribers.isEmpty()) {
+            channels.remove(submissionId, channel);
+        }
+    }
+
+    private static final class Channel {
+        private final CopyOnWriteArrayList<Subscription> subscribers = new CopyOnWriteArrayList<>();
     }
 
     private static final class Subscription {

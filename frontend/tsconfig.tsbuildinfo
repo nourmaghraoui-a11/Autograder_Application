@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/components/AssignmentWorkspace.tsx","./src/components/AuthView.tsx","./src/components/ErrorBanner.tsx","./src/components/Icons.tsx","./src/components/LiveConsole.tsx","./src/components/Modals.tsx","./src/components/MotionPrimitives.tsx"],"version":"5.8.3"}

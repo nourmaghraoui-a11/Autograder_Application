@@ -208,8 +208,8 @@ public class DockerSandboxRunner implements SandboxRunner {
         try (var walk = Files.walk(workspaceDir)) {
             walk.forEach(p -> {
                 p.toFile().setReadable(true, false);
+                p.toFile().setWritable(true, false);
                 if (Files.isDirectory(p)) {
-                    p.toFile().setWritable(true, false);
                     p.toFile().setExecutable(true, false);
                 }
             });

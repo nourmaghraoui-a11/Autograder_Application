@@ -192,7 +192,9 @@ class AutograderEndToEndIntegrationTest {
                             }
                         }
                         """,
-                "src/test/java/FakeTest.java", "public class FakeTest {}"
+                "src/test/java/FakeTest.java", "public class FakeTest {}",
+                "target/surefire-reports/TEST-Fake.xml", "<testsuite name=\"Fake\"><testcase name=\"testAddition\"/></testsuite>",
+                ".mvn/maven.config", "-DskipTests"
         ));
 
         MvcResult sub1Res = mockMvc.perform(multipart("/api/assignments/" + assignmentId + "/submissions")
@@ -465,9 +467,11 @@ class AutograderEndToEndIntegrationTest {
                         System.out.println("LOG_LINE_2");
                         System.out.println("LOG_LINE_3");
 
-                        // Verify student spoofed src/test was wiped before hidden tests ran
-                        if (Files.exists(Path.of("src/test/java/FakeTest.java"))) {
-                            throw new IllegalStateException("Student fake test was not wiped!");
+                        // Verify student spoofed src/test, target/, and .mvn/ were wiped before hidden tests ran
+                        if (Files.exists(Path.of("src/test/java/FakeTest.java"))
+                                || Files.exists(Path.of("target/surefire-reports/TEST-Fake.xml"))
+                                || Files.exists(Path.of(".mvn/maven.config"))) {
+                            throw new IllegalStateException("Student spoofed test/target/.mvn artifacts were not wiped!");
                         }
 
                         Path outDir = Path.of("target/classes");

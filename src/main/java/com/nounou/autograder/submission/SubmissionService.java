@@ -155,12 +155,15 @@ public class SubmissionService {
         return SubmissionResponse.from(submission, results);
     }
 
-    @Transactional(readOnly = true)
     public SseEmitter streamLogs(Long submissionId, int lastEventId, AuthenticatedUser currentUser) {
-        Submission submission = requireAccessibleSubmission(submissionId, currentUser);
-        List<ExecutionLog> backlog = executionLogRepository
-                .findBySubmissionIdAndLineNumberGreaterThanOrderByLineNumberAsc(submissionId, lastEventId);
-        return sseLogBroker.subscribe(submissionId, lastEventId, backlog, submission.getStatus());
+        requireAccessibleSubmission(submissionId, currentUser);
+        return sseLogBroker.subscribe(submissionId, lastEventId, () -> {
+            Submission fresh = submissionRepository.findById(submissionId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Soumission introuvable."));
+            List<ExecutionLog> backlog = executionLogRepository
+                    .findBySubmissionIdAndLineNumberGreaterThanOrderByLineNumberAsc(submissionId, lastEventId);
+            return new SseLogBroker.BacklogSnapshot(fresh.getStatus(), backlog);
+        });
     }
 
     private Submission requireAccessibleSubmission(Long submissionId, AuthenticatedUser currentUser) {

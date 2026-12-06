@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
  * Computes n-gram Jaccard similarity across the latest student submissions of an assignment.
  */
@@ -31,6 +33,7 @@ public class SimilarityService {
 
     static final int DEFAULT_NGRAM_SIZE = 5;
 
+    private final ConcurrentHashMap<Long, Object> assignmentLocks = new ConcurrentHashMap<>();
     private final AssignmentService assignmentService;
     private final SubmissionRepository submissionRepository;
     private final PlagiarismMatchRepository plagiarismMatchRepository;
@@ -39,6 +42,13 @@ public class SimilarityService {
 
     @Transactional
     public List<PlagiarismMatchResponse> analyzeAssignment(Long assignmentId, AuthenticatedUser currentUser) {
+        Object lock = assignmentLocks.computeIfAbsent(assignmentId, id -> new Object());
+        synchronized (lock) {
+            return analyzeAssignmentInternal(assignmentId, currentUser);
+        }
+    }
+
+    private List<PlagiarismMatchResponse> analyzeAssignmentInternal(Long assignmentId, AuthenticatedUser currentUser) {
         Assignment assignment = assignmentService.requireOwnedAssignment(assignmentId, currentUser);
         List<Submission> latestPerStudent = selectLatestSubmissionPerStudent(
                 submissionRepository.findByAssignmentIdWithStudent(assignmentId));
@@ -52,7 +62,7 @@ public class SimilarityService {
             }
             Map<String, String> javaFiles = secureZipService.readTextFiles(zipPath, ".java");
             String combinedSource = javaFiles.entrySet().stream()
-                    .filter(e -> !e.getKey().startsWith("src/test/"))
+                    .filter(e -> !isTestSourcePath(e.getKey()))
                     .sorted(Map.Entry.comparingByKey())
                     .map(Map.Entry::getValue)
                     .reduce("", (a, b) -> a + "\n" + b);
@@ -140,6 +150,17 @@ public class SimilarityService {
                     candidate.getAttemptNumber() > existing.getAttemptNumber() ? candidate : existing);
         }
         return new ArrayList<>(latestByStudent.values());
+    }
+
+    private boolean isTestSourcePath(String entryName) {
+        if (entryName == null) {
+            return false;
+        }
+        String normalized = entryName.replace('\\', '/');
+        while (normalized.startsWith("./")) {
+            normalized = normalized.substring(2);
+        }
+        return normalized.toLowerCase(java.util.Locale.ROOT).startsWith("src/test/");
     }
 
     private double roundFourDecimals(double value) {

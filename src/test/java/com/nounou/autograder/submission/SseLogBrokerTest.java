@@ -30,6 +30,22 @@ class SseLogBrokerTest {
         }).doesNotThrowAnyException();
     }
 
+    @Test
+    void completesImmediatelyWhenSnapshotLoaderObservesTerminalStatus() {
+        SseLogBroker broker = new SseLogBroker();
+        ExecutionLog line1 = logEntry(1, "Done.");
+
+        SseEmitter emitter = broker.subscribe(
+                20L,
+                0,
+                () -> new SseLogBroker.BacklogSnapshot(SubmissionStatus.GRADED, List.of(line1)));
+        assertThat(emitter).isNotNull();
+
+        // Subsequent publishCompletion must be a safe no-op
+        assertThatCode(() -> broker.publishCompletion(20L, SubmissionStatus.GRADED))
+                .doesNotThrowAnyException();
+    }
+
     private ExecutionLog logEntry(int lineNumber, String content) {
         ExecutionLog entry = new ExecutionLog();
         entry.setLineNumber(lineNumber);

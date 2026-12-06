@@ -38,8 +38,8 @@ public class CourseController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('TEACHER')")
-    @Operation(summary = "Créer un nouveau cours (TEACHER)")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @Operation(summary = "Créer un nouveau cours (TEACHER ou ADMIN)")
     public CourseResponse createCourse(
             @Valid @RequestBody CreateCourseRequest request,
             @AuthenticationPrincipal AuthenticatedUser currentUser) {

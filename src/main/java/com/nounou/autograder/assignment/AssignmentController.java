@@ -38,7 +38,7 @@ public class AssignmentController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Publier un devoir avec sa configuration YAML et son archive ZIP de tests cachés")
     public AssignmentResponse createAssignment(
             @PathVariable Long courseId,

@@ -63,8 +63,8 @@ public class SubmissionExecutionWorker {
 
             // 1. Extract student submission securely
             secureZipService.extractSecurely(Path.of(submission.getArchivePath()), workspaceDir);
-            // 2. Remove any student-supplied src/test so hidden grading tests cannot be spoofed or shadowed
-            SecureZipService.deleteRecursivelyQuietly(workspaceDir.resolve("src").resolve("test"));
+            // 2. Remove student-supplied tests, build outputs, and Maven wrapper/config so hidden tests and Surefire reports cannot be spoofed
+            sanitizeStudentWorkspace(workspaceDir, config);
             // 3. Extract teacher's hidden tests archive (authoritative tests and pom.xml)
             secureZipService.extractSecurely(Path.of(assignment.getTestsArchivePath()), workspaceDir);
 
@@ -102,6 +102,24 @@ public class SubmissionExecutionWorker {
         } finally {
             SecureZipService.deleteRecursivelyQuietly(workspaceDir);
             sseLogBroker.publishCompletion(submissionId, finalStatus);
+        }
+    }
+
+    private void sanitizeStudentWorkspace(Path workspaceDir, AssignmentConfig config) {
+        SecureZipService.deleteRecursivelyQuietly(workspaceDir.resolve("src").resolve("test"));
+        SecureZipService.deleteRecursivelyQuietly(workspaceDir.resolve("target"));
+        SecureZipService.deleteRecursivelyQuietly(workspaceDir.resolve(".mvn"));
+        try {
+            Files.deleteIfExists(workspaceDir.resolve("mvnw"));
+            Files.deleteIfExists(workspaceDir.resolve("mvnw.cmd"));
+        } catch (Exception ignored) {
+        }
+        if (config.tests() != null && config.tests().reportsDir() != null) {
+            Path normalizedRoot = workspaceDir.toAbsolutePath().normalize();
+            Path reportsPath = normalizedRoot.resolve(config.tests().reportsDir()).normalize();
+            if (reportsPath.startsWith(normalizedRoot) && !reportsPath.equals(normalizedRoot)) {
+                SecureZipService.deleteRecursivelyQuietly(reportsPath);
+            }
         }
     }
 
